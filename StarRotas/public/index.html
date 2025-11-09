@@ -9,12 +9,14 @@
         .controls { width: 30%; padding: 20px; box-sizing: border-box; overflow-y: auto; background-color: #f4f4f4; }
         .map-container { width: 70%; height: 100%; }
         #map { height: 100%; width: 100%; }
-        .input-group { margin-bottom: 15px; }
-        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
-        .input-group input { width: calc(100% - 80px); padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
-        .input-group button { width: 70px; padding: 8px; margin-left: 5px; }
+        .input-group { margin-bottom: 15px; display: flex; flex-wrap: wrap; align-items: center; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; width: 100%;}
+        /* Ajuste na largura do input para caber os botões */
+        .input-group input { flex-grow: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .input-group button { width: auto; padding: 8px; margin-left: 5px; }
         #main-actions button { width: 100%; padding: 12px; font-size: 1.1em; margin-bottom: 10px; }
-        #status { font-weight: bold; color: #d9534f; }
+        #route-info { margin-top: 20px; padding: 10px; background-color: #e9ecef; border-radius: 5px; }
+        #status { font-weight: bold; color: #555; }
     </style>
 </head>
 <body>
@@ -22,16 +24,7 @@
         <h1>StarRotas</h1>
         
         <div id="waypoints-container">
-            <div class="input-group" data-index="0">
-                <label>Partida</label>
-                <input type="text" placeholder="Digite o endereço de partida...">
-                <button class="search-btn">Buscar</button>
-            </div>
-            <div class="input-group" data-index="1">
-                <label>Chegada</label>
-                <input type="text" placeholder="Digite o endereço de chegada...">
-                <button class="search-btn">Buscar</button>
-            </div>
+            <!-- O conteúdo aqui será gerado pelo JavaScript -->
         </div>
 
         <div id="main-actions">
@@ -40,8 +33,9 @@
             <button id="reset-btn">Limpar Tudo</button>
         </div>
         
-        <p id="status"></p>
-        <p id="distance-km"></p>
+        <div id="route-info">
+             <p id="status">Aguardando pontos...</p>
+        </div>
     </div>
     <div class="map-container">
         <div id="map"></div>
