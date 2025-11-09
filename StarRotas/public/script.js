@@ -5,44 +5,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const findPathBtn = document.getElementById('find-path-btn');
     const addStopBtn = document.getElementById('add-stop-btn');
     const resetBtn = document.getElementById('reset-btn');
-    const controlsPanel = document.querySelector('.controls');
-    const toggleControlsBtn = document.getElementById('toggle-controls-btn');
+    const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+    const mapOverlay = document.getElementById('map-overlay');
 
-    // --- INICIALIZAÇÃO DO MAPA ---
-    const map = L.map('map').setView([-23.5505, -46.6333], 13);
+    const map = L.map('map', {
+        zoomControl: false // Desativa o controle de zoom padrão para não ficar sob a sidebar
+    }).setView([-23.5505, -46.6333], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
+    L.control.zoom({ position: 'topright' }).addTo(map); // Adiciona o controle de zoom na direita
 
-    // --- VARIÁVEIS DE ESTADO ---
-    let waypoints = [null, null]; // Armazena {latlng, marker, address}
+    let waypoints = [null, null];
     let pathLine = null;
     let currentLocationMarker = null;
 
-    // --- LÓGICA DE RESPONSIVIDADE E UI ---
-
-    // Função para o painel recolhível
-    toggleControlsBtn.addEventListener('click', () => {
-        controlsPanel.classList.toggle('active');
-        // CRUCIAL: Diz ao Leaflet para recalcular seu tamanho após a animação
-        setTimeout(() => {
-            map.invalidateSize();
-        }, 300); // O tempo deve ser igual ou maior que a transição do CSS
-    });
-
-    // Garante que o painel comece expandido em telas maiores
-    if (window.innerWidth > 768) {
-        controlsPanel.classList.add('active');
+    function toggleSidebar() {
+        document.body.classList.toggle('sidebar-open');
     }
-    
-    // Garante que o mapa se redimensione corretamente se o usuário mudar o tamanho da janela
-    window.addEventListener('resize', () => {
-        map.invalidateSize();
-    });
+    toggleSidebarBtn.addEventListener('click', toggleSidebar);
+    mapOverlay.addEventListener('click', toggleSidebar); // Fecha a sidebar ao clicar fora
 
-
-    // --- LÓGICA DE GEOLOCALIZAÇÃO ---
     function locateUser(setAsStart = false) {
         if ("geolocation" in navigator) {
             statusEl.textContent = "Obtendo sua localização...";
@@ -71,7 +55,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- FUNÇÕES DA INTERFACE ---
     function updateWaypointsUI() {
         waypointsContainer.innerHTML = '';
         waypoints.forEach((wp, index) => {
@@ -97,7 +80,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const input = event.target.parentElement.querySelector('input');
         const address = input.value;
         if (!address) return;
-
         statusEl.textContent = `Buscando "${address}"...`;
         try {
             const coords = await geocodeAddress(address);
@@ -113,14 +95,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- FUNÇÕES DE LÓGICA DO MAPA ---
     async function geocodeAddress(address) {
         const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`;
         const response = await fetch(url);
         const data = await response.json();
-        if (data && data.length > 0) {
-            return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-        }
+        if (data && data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
         return null;
     }
 
@@ -132,10 +111,9 @@ document.addEventListener('DOMContentLoaded', () => {
         marker.on('dragend', (event) => { waypoints[index].latlng = event.target.getLatLng(); });
         waypoints[index] = { latlng, marker, address };
         const inputField = waypointsContainer.querySelector(`[data-index='${index}'] input`);
-        if(inputField) inputField.value = address;
+        if (inputField) inputField.value = address;
     }
 
-    // --- EVENT LISTENERS PRINCIPAIS ---
     addStopBtn.addEventListener('click', () => {
         waypoints.splice(waypoints.length - 1, 0, null);
         updateWaypointsUI();
@@ -172,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     
     resetBtn.addEventListener('click', () => {
-        if(pathLine) map.removeLayer(pathLine);
+        if (pathLine) map.removeLayer(pathLine);
         waypoints.forEach(wp => { if (wp && wp.marker) map.removeLayer(wp.marker); });
         waypoints = [null, null];
         pathLine = null;
