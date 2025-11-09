@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>StarRotas</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <style>
+        body { font-family: sans-serif; margin: 0; display: flex; flex-direction: row; height: 100vh; }
+        .controls { width: 30%; padding: 20px; box-sizing: border-box; overflow-y: auto; background-color: #f4f4f4; }
+        .map-container { width: 70%; height: 100%; }
+        #map { height: 100%; width: 100%; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .input-group input { width: calc(100% - 80px); padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .input-group button { width: 70px; padding: 8px; margin-left: 5px; }
+        #main-actions button { width: 100%; padding: 12px; font-size: 1.1em; margin-bottom: 10px; }
+        #status { font-weight: bold; color: #d9534f; }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h1>StarRotas</h1>
+        
+        <div id="waypoints-container">
+            <div class="input-group" data-index="0">
+                <label>Partida</label>
+                <input type="text" placeholder="Digite o endereço de partida...">
+                <button class="search-btn">Buscar</button>
+            </div>
+            <div class="input-group" data-index="1">
+                <label>Chegada</label>
+                <input type="text" placeholder="Digite o endereço de chegada...">
+                <button class="search-btn">Buscar</button>
+            </div>
+        </div>
+
+        <div id="main-actions">
+            <button id="add-stop-btn">+ Adicionar Parada</button>
+            <button id="find-path-btn">Encontrar Rota</button>
+            <button id="reset-btn">Limpar Tudo</button>
+        </div>
+        
+        <p id="status"></p>
+        <p id="distance-km"></p>
+    </div>
+    <div class="map-container">
+        <div id="map"></div>
+    </div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="script.js"></script>
+</body>
+</html>
