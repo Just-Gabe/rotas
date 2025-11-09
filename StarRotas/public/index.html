@@ -2,39 +2,119 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <title>StarRotas</title>
+    <!-- ESSENCIAL: Meta tag para design responsivo -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A* Roteador Responsivo</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
     <style>
-        body { font-family: sans-serif; margin: 0; display: flex; flex-direction: row; height: 100vh; }
-        .controls { width: 30%; padding: 20px; box-sizing: border-box; overflow-y: auto; background-color: #f4f4f4; }
-        .map-container { width: 70%; height: 100%; }
-        #map { height: 100%; width: 100%; }
+        /* --- ESTILOS GERAIS --- */
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0; 
+            display: flex; 
+            flex-direction: row; /* Layout lado a lado por padrão (desktop) */
+            height: 100vh;
+            overflow: hidden; /* Evita barras de rolagem no corpo */
+        }
+
+        /* --- PAINEL DE CONTROLES (Desktop) --- */
+        .controls {
+            width: 30%;
+            min-width: 350px; /* Largura mínima para não espremer o conteúdo */
+            padding: 20px;
+            overflow-y: auto; /* Permite rolagem se o conteúdo for grande */
+            background-color: #f8f9fa;
+            border-right: 1px solid #dee2e6;
+            transition: width 0.3s ease;
+        }
+
+        .controls h1 {
+            font-size: 1.5em;
+            margin-top: 0;
+        }
+
+        /* --- CONTAINER DO MAPA (Desktop) --- */
+        .map-container { 
+            width: 70%; 
+            height: 100%;
+        }
+        #map { 
+            height: 100%; 
+            width: 100%; 
+        }
+
+        /* --- ELEMENTOS DA INTERFACE --- */
         .input-group { margin-bottom: 15px; display: flex; flex-wrap: wrap; align-items: center; }
         .input-group label { display: block; margin-bottom: 5px; font-weight: bold; width: 100%;}
-        /* Ajuste na largura do input para caber os botões */
         .input-group input { flex-grow: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
-        .input-group button { width: auto; padding: 8px; margin-left: 5px; }
-        #main-actions button { width: 100%; padding: 12px; font-size: 1.1em; margin-bottom: 10px; }
+        .input-group button { width: auto; padding: 8px; margin-left: 5px; cursor: pointer; }
+        #main-actions button { width: 100%; padding: 12px; font-size: 1.1em; margin-bottom: 10px; cursor: pointer; }
         #route-info { margin-top: 20px; padding: 10px; background-color: #e9ecef; border-radius: 5px; }
         #status { font-weight: bold; color: #555; }
+        .collapsible-header { cursor: pointer; display: none; /* Escondido no desktop */ }
+
+        /* --- MEDIA QUERY PARA DISPOSITIVOS MÓVEIS (telas com até 768px de largura) --- */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column; /* Empilha os elementos verticalmente */
+            }
+            .controls {
+                width: 100%; /* Ocupa a largura toda */
+                min-width: unset;
+                height: auto; /* Altura se ajusta ao conteúdo */
+                max-height: 50vh; /* Altura máxima para não ocupar a tela toda */
+                border-right: none;
+                border-bottom: 1px solid #dee2e6;
+            }
+            .map-container {
+                width: 100%;
+                height: 100%; /* Ocupa o espaço restante */
+            }
+            .collapsible-header {
+                display: flex; /* Mostra o cabeçalho no mobile */
+                justify-content: space-between;
+                align-items: center;
+            }
+            .collapsible-header #toggle-arrow {
+                transition: transform 0.3s ease;
+            }
+            /* Quando o painel está ativo (expandido), a seta vira para cima */
+            .controls.active .collapsible-header #toggle-arrow {
+                transform: rotate(180deg);
+            }
+            /* Por padrão, o conteúdo do painel fica escondido no mobile */
+            .collapsible-content {
+                display: none;
+            }
+            /* Quando o painel está ativo, o conteúdo aparece */
+            .controls.active .collapsible-content {
+                display: block;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="controls">
-        <h1>StarRotas</h1>
-        
-        <div id="waypoints-container">
-            <!-- O conteúdo aqui será gerado pelo JavaScript -->
+    <div class="controls"> <!-- Adicionaremos a classe 'active' aqui via JS -->
+        <!-- Cabeçalho que só aparece em telas pequenas -->
+        <div class="collapsible-header" id="toggle-controls-btn">
+            <h1>Planejador de Rotas</h1>
+            <span id="toggle-arrow" style="font-size: 1.5em;">▼</span>
         </div>
 
-        <div id="main-actions">
-            <button id="add-stop-btn">+ Adicionar Parada</button>
-            <button id="find-path-btn">Encontrar Rota</button>
-            <button id="reset-btn">Limpar Tudo</button>
-        </div>
-        
-        <div id="route-info">
-             <p id="status">Aguardando pontos...</p>
+        <!-- Conteúdo que será recolhido -->
+        <div class="collapsible-content">
+            <div id="waypoints-container">
+                <!-- O conteúdo aqui será gerado pelo JavaScript -->
+            </div>
+            <div id="main-actions">
+                <button id="add-stop-btn">+ Adicionar Parada</button>
+                <button id="find-path-btn">Encontrar Rota</button>
+                <button id="reset-btn">Limpar Tudo</button>
+            </div>
+            <div id="route-info">
+                 <p id="status">Aguardando pontos...</p>
+            </div>
         </div>
     </div>
     <div class="map-container">
