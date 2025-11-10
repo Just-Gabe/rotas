@@ -174,3 +174,15 @@ if ('serviceWorker' in navigator) {
             });
     });
 };
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  // Apenas logamos que o evento foi disparado.
+  // Como NÃO estamos chamando e.preventDefault(), o navegador
+  // continuará com seu comportamento padrão (mostrar o prompt quando achar apropriado).
+  console.log('`beforeinstallprompt` event foi disparado. O navegador controlará o prompt.');
+});
+
+// Opcional: Loga quando a instalação é concluída com sucesso.
+window.addEventListener('appinstalled', () => {
+  console.log('A* Roteador foi instalado com sucesso!');
+});

@@ -1,24 +1,22 @@
-const CACHE_NAME = 'a-star-router-v1';
-const ASSETS_TO_CACHE = [
-    '/',
-    '/index.html',
-    '/script.js',
-    '/manifest.json',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png',
-    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
-];
+const addResourcesToCache = async (resources) => {
+  const cache = await caches.open("v1");
+  await cache.addAll(resources);
+};
 
 // Evento de 'install': armazena os assets em cache
 self.addEventListener('install', event => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => {
-                console.log('Opened cache and caching assets');
-                return cache.addAll(ASSETS_TO_CACHE);
-            })
-    );
+        addResourcesToCache([
+            '/',
+            '/index.html',
+            '/script.js',
+            '/manifest.webmanifest',
+            '/icons/icon-192x192.png',
+            '/icons/icon-512x512.png',
+            'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+            'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+        ]),
+    );    
 });
 
 self.addEventListener('fetch', event => {
@@ -30,5 +28,21 @@ self.addEventListener('fetch', event => {
                 }
                 return fetch(event.request);
             })
+    );
+});
+
+self.addEventListener('activate', (event) => {
+
+    event.waitUntil(
+        caches.keys().then((cacheNames) => {
+            return Promise.all(
+                cacheNames.map((cacheName) => {
+                    if (cacheName !== CACHE_NAME) {
+                        console.log('[Service Worker] Clearing old cache:', cacheName);
+                        return caches.delete(cacheName);
+                    }
+                })
+            );
+        })
     );
 });
