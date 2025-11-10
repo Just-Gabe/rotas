@@ -1,5 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // --- ELEMENTOS DA DOM ---
     const statusEl = document.getElementById('status');
     const waypointsContainer = document.getElementById('waypoints-container');
     const findPathBtn = document.getElementById('find-path-btn');
@@ -128,7 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
         statusEl.textContent = 'Buscando rota...';
         if (pathLine) map.removeLayer(pathLine);
         try {
-            const response = await fetch('/find-road-path', {
+            const functionUrl = 'https://us-central1-starrotas-1cbd4.cloudfunctions.net/api';
+            const response = await fetch(functionUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ waypoints: validWaypoints.map(wp => wp.latlng) })
