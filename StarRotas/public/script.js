@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let pathLine = null;
     let currentLocationMarker = null;
 
+    // sidebar para mobile
     function toggleSidebar() {
         document.body.classList.toggle('sidebar-open');
     }
