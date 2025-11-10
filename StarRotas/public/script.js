@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
         statusEl.textContent = 'Buscando rota...';
         if (pathLine) map.removeLayer(pathLine);
         try {
-            const functionUrl = 'https://us-central1-starrotas-1cbd4.cloudfunctions.net/api';
+            const functionUrl = 'https://us-central1-starrotas-1cbd4.cloudfunctions.net/api/find-road-path';
             const response = await fetch(functionUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
