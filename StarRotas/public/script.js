@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pathLine) map.removeLayer(pathLine);
         try {
             const functionUrl = 'https://us-central1-starrotas-1cbd4.cloudfunctions.net/api/find-road-path';
-            const response = await fetch(functionUrl, {
+            const response = await fetch(functionUrl, { // functionUrl no prod e /find-road-path no dev
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ waypoints: validWaypoints.map(wp => wp.latlng) })

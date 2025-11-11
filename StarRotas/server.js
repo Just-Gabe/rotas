@@ -1,15 +1,25 @@
 const express = require('express');
-const fetch = require('node-fetch'); // Certifique-se de ter instalado 'node-fetch@2'
-const app = express();
-const port = 3000;
+const fetch = require('node-fetch');
 
-app.use(express.static('public'));
+// descomentar a linha abaixo no prod
+const functions = require("firebase-functions"); 
+
+const app = express();
+
+// remover as linhas no prod
+// const port = 3000;
+// app.use(express.static('public'));
+
+
+// não comentar no prod
+const cors = require("cors");
+app.use(cors({ origin: true }));
+
 app.use(express.json());
 
+
 /**
- * Itera sobre um caminho de coordenadas e calcula a distância total.
- * @param {Array<object>} path - Um array de coordenadas {lat, lon}.
- * @returns {number} A distância total em quilômetros.
+ * Calcula a distância total de um caminho (uma lista de coordenadas).
  */
 function calculateTotalDistance(path) {
     let totalDistance = 0;
@@ -22,240 +32,184 @@ function calculateTotalDistance(path) {
 }
 
 /**
- * Calcula a distância em quilômetros entre duas coordenadas GPS usando a fórmula de Haversine.
- * @param {object} coords1 - Objeto com { lat, lon }.
- * @param {object} coords2 - Objeto com { lat, lon }.
- * @returns {number} A distância em quilômetros.
+ * Calcula a distância em "linha reta" entre duas coordenadas geográficas.
  */
 function haversineDistance(coords1, coords2) {
-    function toRad(x) {
-        return x * Math.PI / 180;
-    }
-
-    const lon1 = coords1.lon;
+    function toRad(x) { return x * Math.PI / 180; }
+    const lon1 = coords1.lon || coords1.lng;
     const lat1 = coords1.lat;
-    const lon2 = coords2.lon;
+    const lon2 = coords2.lon || coords2.lng;
     const lat2 = coords2.lat;
-
-    const R = 6371; // Raio da Terra em km
+    const R = 6371;
     const dLat = toRad(lat2 - lat1);
     const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    
     return R * c;
 }
 
 /**
- * Constrói um grafo (lista de adjacência) a partir dos dados retornados pelo OpenStreetMap.
- * @param {object} osmData - Os dados em JSON da API Overpass.
- * @returns {Map<number, object>} Um Map onde a chave é o ID do nó e o valor é um objeto com { lat, lon, neighbors }.
+ * Constrói um grafo de ruas a partir dos dados do OpenStreetMap.
  */
 function buildGraph(osmData) {
     const nodes = new Map();
     const ways = osmData.elements.filter(e => e.type === 'way');
-
-    // Mapeia todos os nós (pontos geográficos) com suas coordenadas
     osmData.elements.filter(e => e.type === 'node').forEach(node => {
-        nodes.set(node.id, {
-            lat: node.lat,
-            lon: node.lon,
-            neighbors: new Set()
-        });
+        nodes.set(node.id, { lat: node.lat, lon: node.lon, neighbors: new Set() });
     });
-
-    // Conecta os nós baseados nas ruas (ways), criando as arestas do grafo
     ways.forEach(way => {
         for (let i = 0; i < way.nodes.length - 1; i++) {
-            const nodeAId = way.nodes[i];
-            const nodeBId = way.nodes[i + 1];
-            const nodeA = nodes.get(nodeAId);
-            const nodeB = nodes.get(nodeBId);
-            
+            const nodeA = nodes.get(way.nodes[i]), nodeB = nodes.get(way.nodes[i + 1]);
             if (nodeA && nodeB) {
-                nodeA.neighbors.add(nodeBId);
-                nodeB.neighbors.add(nodeAId);
+                nodeA.neighbors.add(way.nodes[i + 1]);
+                nodeB.neighbors.add(way.nodes[i]);
             }
         }
     });
-    
-    // Converte os vizinhos de Set para Array para facilitar a iteração
     for (const node of nodes.values()) {
         node.neighbors = Array.from(node.neighbors);
     }
-
     return nodes;
 }
 
 class AStarNode {
-    constructor(id, parent = null) {
-        this.id = id;       // ID do nó no grafo do OSM
-        this.parent = parent; // Nó pai no caminho
-        this.g = 0;         // Custo real do início até este nó
-        this.h = 0;         // Custo heurístico (estimado) deste nó até o fim
-        this.f = 0;         // Custo total (g + h)
-    }
+    constructor(id, parent = null) { this.id = id; this.parent = parent; this.g = 0; this.h = 0; this.f = 0; }
 }
 
 /**
  * Executa o algoritmo A* em um grafo para encontrar o caminho mais curto.
- * @param {number} startId - ID do nó de partida no grafo.
- * @param {number} endId - ID do nó de chegada no grafo.
- * @param {Map} graph - O grafo construído a partir dos dados do OSM.
- * @returns {Array<object>|null} Um array de coordenadas {lat, lon} representando o caminho, or null se não houver caminho.
  */
 function aStarOnGraph(startId, endId, graph) {
-    const openList = [];
-    const closedList = new Set();
-    const gScores = new Map();
-
-    const startNodeData = graph.get(startId);
-    const endNodeData = graph.get(endId);
-
+    const openList = [], closedList = new Set(), gScores = new Map();
+    const startNodeData = graph.get(startId), endNodeData = graph.get(endId);
     if (!startNodeData || !endNodeData) return null;
-
     const startNode = new AStarNode(startId);
     startNode.h = haversineDistance(startNodeData, endNodeData);
     startNode.f = startNode.h;
-
     openList.push(startNode);
     gScores.set(startId, 0);
-
     while (openList.length > 0) {
-        // Encontra o nó com menor 'f'. Em aplicações de larga escala,
-        // uma Fila de Prioridade (Priority Queue) é muito mais eficiente que sort().
         openList.sort((a, b) => a.f - b.f);
         const currentNode = openList.shift();
-
         if (currentNode.id === endId) {
-            // Caminho encontrado, reconstrói-o
-            let path = [];
-            let temp = currentNode;
+            let path = []; let temp = currentNode;
             while (temp !== null) {
-                const nodeData = graph.get(temp.id);
-                path.push({ lat: nodeData.lat, lon: nodeData.lon });
+                path.push(graph.get(temp.id));
                 temp = temp.parent;
             }
             return path.reverse();
         }
-
         closedList.add(currentNode.id);
         const currentGraphNode = graph.get(currentNode.id);
         if (!currentGraphNode) continue;
-
         for (const neighborId of currentGraphNode.neighbors) {
             if (closedList.has(neighborId)) continue;
-            
             const neighborGraphNode = graph.get(neighborId);
-            const distanceToNeighbor = haversineDistance(currentGraphNode, neighborGraphNode);
-            const tentativeGScore = currentNode.g + distanceToNeighbor;
-
+            const tentativeGScore = currentNode.g + haversineDistance(currentGraphNode, neighborGraphNode);
             if (!gScores.has(neighborId) || tentativeGScore < gScores.get(neighborId)) {
                 gScores.set(neighborId, tentativeGScore);
-
-                const neighborAStarNode = new AStarNode(neighborId, currentNode);
-                neighborAStarNode.g = tentativeGScore;
-                neighborAStarNode.h = haversineDistance(neighborGraphNode, endNodeData);
-                neighborAStarNode.f = neighborAStarNode.g + neighborAStarNode.h;
-
-                const existingIndex = openList.findIndex(node => node.id === neighborId);
-                if (existingIndex > -1) openList[existingIndex] = neighborAStarNode;
-                else openList.push(neighborAStarNode);
+                const neighbor = new AStarNode(neighborId, currentNode);
+                neighbor.g = tentativeGScore;
+                neighbor.h = haversineDistance(neighborGraphNode, endNodeData);
+                neighbor.f = neighbor.g + neighbor.h;
+                if (!openList.some(n => n.id === neighborId)) openList.push(neighbor);
             }
         }
     }
-    return null; // Caminho não encontrado
+    return null;
 }
+
+/**
+ * Ordena as paradas intermediárias usando a heurística do "Vizinho Mais Próximo".
+ * Mantém a partida como primeiro ponto e a chegada como último.
+ */
+function sortWaypointsByNearestNeighbor(waypoints) {
+    if (waypoints.length <= 2) return waypoints; // Nada a ordenar
+
+    const startPoint = waypoints[0];
+    const endPoint = waypoints[waypoints.length - 1];
+    let stopsToVisit = waypoints.slice(1, -1);
+
+    const orderedRoute = [startPoint];
+    let currentPoint = startPoint;
+
+    while (stopsToVisit.length > 0) {
+        let nearestStopIndex = -1;
+        let minDistance = Infinity;
+
+        stopsToVisit.forEach((stop, index) => {
+            const distance = haversineDistance(currentPoint, stop);
+            if (distance < minDistance) {
+                minDistance = distance;
+                nearestStopIndex = index;
+            }
+        });
+
+        const nearestStop = stopsToVisit.splice(nearestStopIndex, 1)[0];
+        orderedRoute.push(nearestStop);
+        currentPoint = nearestStop;
+    }
+
+    orderedRoute.push(endPoint);
+    console.log("Waypoints reordenados para uma rota mais eficiente.");
+    return orderedRoute;
+}
+
 
 app.post('/find-road-path', async (req, res) => {
     try {
         const { waypoints } = req.body;
-
-        if (!waypoints || !Array.isArray(waypoints)) {
-            return res.status(400).json({ message: "A requisição deve conter um array de waypoints." });
-        }
-        
-        // Filtra quaisquer entradas nulas ou indefinidas que o front-end possa ter enviado
-        const validWaypoints = waypoints.filter(wp => wp && typeof wp.lat === 'number' && typeof wp.lng === 'number');
+        const validWaypoints = (waypoints || []).filter(wp => wp && typeof wp.lat === 'number' && typeof wp.lng === 'number');
 
         if (validWaypoints.length < 2) {
-            return res.status(400).json({ message: "É necessário fornecer pelo menos 2 waypoints válidos (partida e chegada)." });
+            return res.status(400).json({ message: "É necessário fornecer pelo menos 2 waypoints válidos." });
         }
 
+        const orderedWaypoints = sortWaypointsByNearestNeighbor(validWaypoints);
+
         let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-        validWaypoints.forEach(wp => { // Usamos 'validWaypoints' a partir de agora
-            minLat = Math.min(minLat, wp.lat);
-            maxLat = Math.max(maxLat, wp.lat);
-            minLng = Math.min(minLng, wp.lng);
-            maxLng = Math.max(maxLng, wp.lng);
+        orderedWaypoints.forEach(wp => {
+            minLat = Math.min(minLat, wp.lat); maxLat = Math.max(maxLat, wp.lat);
+            minLng = Math.min(minLng, wp.lng); maxLng = Math.max(maxLng, wp.lng);
         });
         
         const bbox = [minLat - 0.01, minLng - 0.01, maxLat + 0.01, maxLng + 0.01].join(',');
-
-        const overpassQuery = `
-            [out:json][timeout:60];
-            (way(${bbox})["highway"];);
-            (._;>;);
-            out;
-        `;
+        const overpassQuery = `[out:json][timeout:60];(way(${bbox})["highway"];);(._;>;);out;`;
         const overpassUrl = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`;
         
-        console.log("Buscando dados do OSM para a área total...");
+        console.log("Buscando dados do OSM...");
         const response = await fetch(overpassUrl, { headers: { 'User-Agent': 'AStarRoutePlanner/1.0' } });
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`A API Overpass respondeu com erro: ${response.status} - ${errorText}`);
-        }
+        if (!response.ok) throw new Error(`API Overpass: ${response.status} - ${await response.text()}`);
+        
         const osmData = await response.json();
-
-        console.log("Construindo o grafo...");
         const graph = buildGraph(osmData);
-        if (graph.size === 0) {
-            return res.status(400).json({ message: "Nenhum dado de rua encontrado na área. Tente pontos em uma área mais urbana." });
-        }
+        if (graph.size === 0) return res.status(400).json({ message: "Nenhuma rua encontrada na área." });
 
         let fullPath = [];
-        // Iterar sobre os segmentos da rota (A->B, B->C, ...)
-        for (let i = 0; i < validWaypoints.length - 1; i++) {
-            const startPoint = validWaypoints[i];
-            const endPoint = validWaypoints[i + 1];
+        // Loop agora usa a lista ORDENADA
+        for (let i = 0; i < orderedWaypoints.length - 1; i++) {
+            const startPoint = orderedWaypoints[i], endPoint = orderedWaypoints[i + 1];
 
-            // Encontra os nós do grafo mais próximos para o segmento ATUAL
-            let startNodeId, endNodeId;
-            let minStartDist = Infinity, minEndDist = Infinity;
+            let startNodeId, endNodeId, minStartDist = Infinity, minEndDist = Infinity;
             for (const [id, nodeData] of graph.entries()) {
-                const startDist = haversineDistance({ lat: startPoint.lat, lon: startPoint.lng }, nodeData);
-                if (startDist < minStartDist) {
-                    minStartDist = startDist;
-                    startNodeId = id;
-                }
-                const endDist = haversineDistance({ lat: endPoint.lat, lon: endPoint.lng }, nodeData);
-                if (endDist < minEndDist) {
-                    minEndDist = endDist;
-                    endNodeId = id;
-                }
+                const startDist = haversineDistance(startPoint, nodeData);
+                if (startDist < minStartDist) { minStartDist = startDist; startNodeId = id; }
+                const endDist = haversineDistance(endPoint, nodeData);
+                if (endDist < minEndDist) { minEndDist = endDist; endNodeId = id; }
             }
             
             console.log(`Calculando segmento ${i + 1}: Nó ${startNodeId} -> Nó ${endNodeId}`);
             const segmentPath = aStarOnGraph(startNodeId, endNodeId, graph);
 
             if (!segmentPath) {
-                return res.status(404).json({ message: `Não foi possível encontrar um caminho para o segmento de ${i + 1} para ${i + 2}.` });
+                return res.status(404).json({ message: `Não foi possível encontrar um caminho para o segmento ${i + 1}.` });
             }
-            
-            // Concatena o caminho, evitando duplicar os pontos de conexão
             fullPath = fullPath.concat(i > 0 ? segmentPath.slice(1) : segmentPath);
         }
         
         const totalDistance = calculateTotalDistance(fullPath);
         console.log(`Cálculo final: Distância: ${totalDistance.toFixed(2)} km`);
-
-        res.json({ 
-            path: fullPath,
-            distance: totalDistance
-        });
+        res.json({ path: fullPath, distance: totalDistance });
 
     } catch (error) {
         console.error("Erro no processo:", error);
@@ -264,6 +218,9 @@ app.post('/find-road-path', async (req, res) => {
 });
 
 
-app.listen(port, () => {
-    console.log(`Servidor rodando em http://localhost:${port}`);
-});
+// descomentar nos testes
+// app.listen(port, () => {
+//     console.log(`Servidor rodando em http://localhost:${port}`);
+// });
+
+exports.api = functions.https.onRequest(app);
